@@ -1,0 +1,83 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release tag / version, e.g. v1.2.0"
+        required: true
+        type: string
+      draft:
+        description: "Create as draft release"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Privacy scan
+        run: scripts/privacy-scan.sh
+
+      - uses: gradle/actions/wrapper-validation@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-37.2 build-tools;37.0.0"
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+
+      - name: Build release (unsigned)
+        run: ./gradlew check assembleRelease --stacktrace
+
+      - name: Sign with debug keystore
+        run: |
+          BT="$ANDROID_HOME/build-tools/37.0.0"
+          KS="$HOME/.android/debug.keystore"
+
+          # 创建标准 Android debug keystore（如果 SDK 还没自动生成）
+          if [ ! -f "$KS" ]; then
+            mkdir -p "$HOME/.android"
+            keytool -genkeypair -v \
+              -keystore "$KS" -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+          # release 未签名 APK（不同 AGP 版本文件名略有差异，做个兜底）
+          UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
+          if [ ! -f "$UNSIGNED" ]; then
+            UNSIGNED="app/build/outputs/apk/release/app-release.apk"
+          fi
+
+          "$BT/zipalign" -f -p 4 "$UNSIGNED" "$RUNNER_TEMP/app-aligned.apk"
+          "$BT/apksigner" sign \
+            --ks "$KS" --ks-pass pass:android --key-pass pass:android \
+            --ks-key-alias androiddebugkey \
+            --out "$RUNNER_TEMP/app-release.apk" "$RUNNER_TEMP/app-aligned.apk"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          DRAFT: ${{ inputs.draft }}
+        run: |
+          apk="hyper-privacy-${VERSION}.apk"
+          cp "$RUNNER_TEMP/app-release.apk" "$apk"
+          args=(--generate-notes --target "$GITHUB_SHA")
+          if [ "$DRAFT" = "true" ]; then args+=(--draft); fi
+          gh release create "$VERSION" "$apk" "${args[@]}"
