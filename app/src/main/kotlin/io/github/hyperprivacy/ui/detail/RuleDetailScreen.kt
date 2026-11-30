@@ -11,12 +11,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.hyperprivacy.R
 import io.github.hyperprivacy.core.health.Health
+import io.github.hyperprivacy.core.rule.Catalog
 import io.github.hyperprivacy.core.rule.Rule
 import io.github.hyperprivacy.ui.AppStatus
 import io.github.hyperprivacy.ui.Dimens
@@ -49,7 +50,9 @@ import io.github.hyperprivacy.ui.LocalLanguageTag
 import io.github.hyperprivacy.ui.ModuleState
 import io.github.hyperprivacy.ui.RuleItem
 import io.github.hyperprivacy.ui.components.AppIcon
+import io.github.hyperprivacy.ui.components.AppIcons
 import io.github.hyperprivacy.ui.components.BackButton
+import io.github.hyperprivacy.ui.components.HealthBadge
 import io.github.hyperprivacy.ui.components.IconBadge
 import io.github.hyperprivacy.ui.components.MonoText
 import io.github.hyperprivacy.ui.components.SectionHeader
@@ -61,8 +64,8 @@ import io.github.hyperprivacy.ui.components.labelRes
 import io.github.hyperprivacy.ui.components.listPadding
 import io.github.hyperprivacy.ui.components.tint
 import io.github.hyperprivacy.ui.components.titleRes
+import io.github.hyperprivacy.ui.hasNote
 import io.github.hyperprivacy.ui.home.statusText
-import io.github.hyperprivacy.ui.needsAttention
 import io.github.hyperprivacy.ui.sampleItem
 
 private const val EXPANDED_ROTATION = 180f
@@ -115,7 +118,7 @@ private fun LazyListScope.detailItems(
     val rule = item.rule
     item(key = "header") { Header(rule) }
     item(key = "enable") { EnableCard(item, module, onToggle) }
-    item.attention?.let { health -> item(key = "health") { HealthCard(health) } }
+    item.note?.let { health -> item(key = "health") { HealthCard(health) } }
     rule.impact?.let { impact ->
         item(key = "impact-title") { SectionHeader(stringResource(R.string.detail_section_impact)) }
         item(key = "impact") {
@@ -239,11 +242,10 @@ private fun ShowAllRow(count: Int, onClick: () -> Unit) {
     )
 }
 
-/** Why the rule needs attention, in one sentence, right under its switch. */
+/** The rule's health note, in one sentence, right under its switch. */
 @Composable
 private fun HealthCard(health: Health) {
     val colors = MaterialTheme.colorScheme
-    val urgent = health == Health.BROKEN
     SingleCard(Modifier.padding(top = Dimens.Small)) {
         Row(
             modifier = Modifier
@@ -254,11 +256,7 @@ private fun HealthCard(health: Health) {
             horizontalArrangement = Arrangement.spacedBy(Dimens.Gutter),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconBadge(
-                icon = Icons.Outlined.Warning,
-                container = if (urgent) colors.errorContainer else colors.tertiaryContainer,
-                content = if (urgent) colors.onErrorContainer else colors.onTertiaryContainer,
-            )
+            HealthBadge(health)
             Column(Modifier.weight(1f)) {
                 Text(stringResource(health.labelRes()), style = MaterialTheme.typography.bodyLarge)
                 health.descriptionRes()?.let {
@@ -283,10 +281,21 @@ private fun AppRow(app: AppStatus, ruleEnabled: Boolean) {
         horizontalArrangement = Arrangement.spacedBy(Dimens.Gutter),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppIcon(app.packageName, Dimens.AppIcon)
+        if (app.packageName == Catalog.SYSTEM_SCOPE) {
+            // system_server is not an app: no package icon, the System badge instead.
+            val colors = MaterialTheme.colorScheme
+            IconBadge(
+                AppIcons.System,
+                colors.secondaryContainer,
+                colors.onSecondaryContainer,
+                Modifier.size(Dimens.AppIcon),
+            )
+        } else {
+            AppIcon(app.packageName, Dimens.AppIcon)
+        }
         Text(app.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         if (ruleEnabled) {
-            val issue = app.health.takeIf { it.needsAttention }
+            val issue = app.health.takeIf { it.hasNote }
             Text(
                 text = issue?.let { stringResource(it.labelRes()) } ?: statusText(app.health, app.status, app.hits),
                 style = MaterialTheme.typography.labelMedium,
