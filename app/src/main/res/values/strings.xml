@@ -8,6 +8,7 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_search">Search</string>
     <string name="action_more">More options</string>
+    <string name="action_dismiss">Dismiss</string>
 
     <!-- Navigation -->
     <string name="tab_overview">Overview</string>
@@ -290,6 +291,21 @@
     <string name="apps_search_hint">Search app name or package</string>
     <string name="apps_search_empty">No matching apps</string>
     <string name="apps_protect_description">Protection for %1$s</string>
+    <plurals name="apps_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="apps_select_all">Select all</string>
+    <string name="apps_select_none">Deselect all</string>
+    <string name="apps_select_hint">Long-press an app to select several</string>
+    <string name="apps_protect_on">Turn on protection</string>
+    <string name="apps_protect_off">Turn off protection</string>
+    <string name="apps_scope_needed">Needs access</string>
+    <plurals name="apps_scope_needed_count">
+        <item quantity="one">%1$d app needs access</item>
+        <item quantity="other">%1$d apps need access</item>
+    </plurals>
+    <string name="apps_scope_grant">Grant</string>
     <string name="app_protection">Protect this app</string>
     <string name="app_protection_summary">Applies after the app restarts</string>
     <string name="app_scope_pending">Confirm in the LSPosed notification</string>
@@ -367,9 +383,15 @@
         <item quantity="other">%1$s and %2$d more</item>
     </plurals>
     <string name="conflict_hint">Running both may double-block or conflict</string>
-    <string name="conflict_disable_applist">Turn off app-list hiding</string>
     <string name="conflict_dismiss">Dismiss</string>
-    <string name="conflict_applist_off">App-list hiding turned off</string>
+    <plurals name="conflict_turn_off">
+        <item quantity="one">Turn off %1$d overlapping feature</item>
+        <item quantity="other">Turn off %1$d overlapping features</item>
+    </plurals>
+    <plurals name="conflict_turned_off">
+        <item quantity="one">%1$d turned off</item>
+        <item quantity="other">%1$d turned off</item>
+    </plurals>
     <string name="action_undo">Undo</string>
 
     <!-- Settings: backup -->

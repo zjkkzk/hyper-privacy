@@ -96,18 +96,18 @@ internal class DemoData(private val language: String) {
             pausedUntil = switches.pausedUntil,
             otherProtectionOn = true,
             protectedApps = users.apps.count { it.protected },
-            conflict = overlaps(switches).takeUnless { switches.conflictDismissed },
-            overlaps = overlaps(switches),
+            conflict = overlaps().takeUnless { switches.conflictDismissed },
+            overlaps = overlaps(),
             overlapsDismissed = switches.conflictDismissed,
         )
     }
 
     /** The sample modules, with the scopes they declare (one all-apps, one unreadable). */
-    private fun overlaps(switches: DemoSwitches): ConflictUi? = ConflictUi.of(
+    private fun overlaps(): ConflictUi? = ConflictUi.of(
         CONFLICTS.map { (pkg, label, areas) ->
-            ConflictModule(pkg, label.resolve(language), areas, SCOPES[pkg] ?: DeclaredScope.Unknown)
+            val scope = SCOPES[pkg] ?: DeclaredScope.Unknown
+            ConflictModule(pkg, label.resolve(language), areas, scope, scopeLoaded = true)
         },
-        appListHidingOn = switches.selfHidden,
     )
 
     private fun item(rule: Rule, index: Int, enabled: Boolean, flagged: Health?): RuleItem {
@@ -139,13 +139,16 @@ internal class DemoData(private val language: String) {
     }
 
     /** Turns protection on or off like the real controller: on applies the default settings first. */
-    fun setProtected(switches: DemoSwitches, packageName: String, on: Boolean) {
-        val app = USER_APPS.firstOrNull { it.packageName == packageName } ?: return
-        if (on) {
-            val ids = app.sdks.flatMap { (category, count) -> sdksOf(category, count) }.map { it.id }
-            switches.appSwitches += AppDefaults.read(switches.appSwitches).applyTo(switches.appSwitches, packageName, ids)
+    fun setProtected(switches: DemoSwitches, packages: Collection<String>, on: Boolean) {
+        USER_APPS.filter { it.packageName in packages }.forEach { app ->
+            val packageName = app.packageName
+            if (on) {
+                val ids = app.sdks.flatMap { (category, count) -> sdksOf(category, count) }.map { it.id }
+                val defaults = AppDefaults.read(switches.appSwitches)
+                switches.appSwitches += defaults.applyTo(switches.appSwitches, packageName, ids)
+            }
+            switches.protected[packageName] = on
         }
-        switches.protected[packageName] = on
     }
 
     private fun userApp(app: DemoUserApp, switches: DemoSwitches): UserAppUi {

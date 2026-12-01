@@ -7,6 +7,7 @@
     <string name="action_cancel">取消</string>
     <string name="action_search">搜索</string>
     <string name="action_more">更多操作</string>
+    <string name="action_dismiss">关闭</string>
 
     <!-- 导航 -->
     <string name="tab_overview">概览</string>
@@ -264,6 +265,19 @@
     <string name="apps_search_hint">搜索应用名称或包名</string>
     <string name="apps_search_empty">没有找到匹配的应用</string>
     <string name="apps_protect_description">%1$s 的防护</string>
+    <plurals name="apps_selected">
+        <item quantity="other">已选 %1$d 项</item>
+    </plurals>
+    <string name="apps_select_all">全选</string>
+    <string name="apps_select_none">取消全选</string>
+    <string name="apps_select_hint">长按应用可多选</string>
+    <string name="apps_protect_on">开启防护</string>
+    <string name="apps_protect_off">关闭防护</string>
+    <string name="apps_scope_needed">待授权</string>
+    <plurals name="apps_scope_needed_count">
+        <item quantity="other">%1$d 个应用待授权</item>
+    </plurals>
+    <string name="apps_scope_grant">授权</string>
     <string name="app_protection">开启防护</string>
     <string name="app_protection_summary">应用重新启动后生效</string>
     <string name="app_scope_pending">需在 LSPosed 通知中确认</string>
@@ -338,9 +352,13 @@
         <item quantity="other">%1$s及另外 %2$d&#160;个</item>
     </plurals>
     <string name="conflict_hint">同时启用可能重复拦截或相互干扰</string>
-    <string name="conflict_disable_applist">关闭应用列表隐藏</string>
     <string name="conflict_dismiss">忽略</string>
-    <string name="conflict_applist_off">应用列表隐藏已关闭</string>
+    <plurals name="conflict_turn_off">
+        <item quantity="other">关闭 %1$d 项重叠功能</item>
+    </plurals>
+    <plurals name="conflict_turned_off">
+        <item quantity="other">已关闭 %1$d 项</item>
+    </plurals>
     <string name="action_undo">撤销</string>
 
     <!-- 设置：备份 -->

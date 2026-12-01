@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import io.github.hyperprivacy.core.config.ConfigBackup
 import io.github.hyperprivacy.core.config.ProtectionPause
+import io.github.hyperprivacy.core.conflict.SwitchOff
 import io.github.hyperprivacy.ui.apps.AppSwitch
 import io.github.hyperprivacy.ui.apps.AppsUi
 import kotlinx.coroutines.flow.Flow
@@ -32,10 +33,10 @@ internal interface PauseModel {
 
 /** The hint about an overlapping module. */
 internal interface ConflictModel {
-    /** Turns off this module's app-list hiding; the result undoes it, `null` when nothing changed. */
-    suspend fun disableAppListHiding(): AppListRestore?
+    /** Turns off [switches] of this module; the result undoes it, `null` when nothing changed. */
+    suspend fun turnOff(switches: List<SwitchOff>): TurnOffRestore?
 
-    fun restoreAppListHiding(restore: AppListRestore)
+    fun restore(restore: TurnOffRestore)
 
     /** Hides the Overview hint for the modules and areas it names now. */
     fun dismiss()
@@ -51,15 +52,19 @@ internal interface ConflictModel {
 internal interface AppsModel {
     val state: StateFlow<AppsUi>
 
-    /** One-shot scope request outcomes of per-app protection. */
-    val messages: Flow<ScopeResult>
-
     /** Lists and scans apps the first time an Apps page is shown; later calls do nothing. */
     fun start()
 
-    fun setProtected(packageName: String, on: Boolean)
+    /** Turns protection on or off for [packages] in one write and, on, one LSPosed request. */
+    fun setProtected(packages: Collection<String>, on: Boolean)
 
-    fun retryScope(packageName: String)
+    fun setProtected(packageName: String, on: Boolean) = setProtected(listOf(packageName), on)
+
+    /** Asks LSPosed again for an app whose protection is on but which is not in the scope yet. */
+    fun retryScope(packageName: String) = requestScope(listOf(packageName))
+
+    /** Asks LSPosed in one request for the scope of protected [packages] that lack it. */
+    fun requestScope(packages: Collection<String>)
 
     fun set(switch: AppSwitch, on: Boolean)
 

@@ -41,7 +41,9 @@ import io.github.hyperprivacy.ui.settings.rememberBackupActions
 import io.github.hyperprivacy.ui.theme.Appearance
 import io.github.hyperprivacy.ui.theme.AppearanceStore
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val SLIDE_DIVISOR = 4
 private const val BACK_SCALE_DELTA = 0.1f
@@ -106,7 +108,7 @@ internal class Shell(
     }
 
     /**
-     * Back: a deeper page first, then an open search of the Apps tab, then from another tab to
+     * Back: a deeper page first, then the selection and an open search of the Apps tab, then from another tab to
      * Overview; on Overview the system takes it (exit).
      */
     val canGoBack: Boolean get() = nav.stack.size > 1 || tab != Tab.OVERVIEW
@@ -118,6 +120,8 @@ internal class Shell(
                 if (nav.stack.last() == Route.Search) system.query = ""
                 nav.pop()
             }
+
+            tab == Tab.APPS && apps.selecting -> apps.clearSelection()
 
             tab == Tab.APPS && apps.searching -> apps.closeSearch()
 
@@ -133,13 +137,13 @@ internal fun AppNavigation(model: UiModel) {
     val tabHolder = rememberSaveable { mutableStateOf(Tab.OVERVIEW) }
     val overview = rememberTabScroll()
     val system = rememberSystemMemory()
-    val apps = rememberAppsMemory(model.trackers)
+    val apps = rememberAppsMemory()
     val snackbar = remember { SnackbarHostState() }
     val shellScope = rememberCoroutineScope()
     val shell = remember(model, stackHolder, tabHolder, overview, system, apps, snackbar, shellScope) {
         Shell(model, Navigator(stackHolder), tabHolder, overview, system, apps, snackbar, shellScope)
     }
-    ScopeMessages(model.device, snackbar)
+    ScopeMessages(shell)
     // Default unfolding is a one-off effect of the first state, not a write made while composing.
     LaunchedEffect(state.loaded) {
         if (state.loaded && system.expanded == null) {
@@ -257,18 +261,58 @@ private fun SearchPage(
     )
 }
 
-/** Shows each scope request outcome once, on Overview's snackbar host (requests are only made there). */
+/**
+ * The one collector of scope request outcomes (Home's and Apps', merged per answer by the broker):
+ * each is shown once, on the snackbar host of the page in front (Overview, or the Apps list and app
+ * pages). On a page without one it waits [SCOPE_MESSAGE_WAIT_MS] for the user to reach one, then is
+ * dropped; a shown one is withdrawn after [LONG_SNACKBAR_MS], so none sits on a host whose page
+ * was left, to pop up later.
+ */
 @Composable
-private fun ScopeMessages(device: ScopeModel, snackbar: SnackbarHostState) {
+private fun ScopeMessages(shell: Shell) {
     val resources = LocalResources.current
-    LaunchedEffect(device, snackbar, resources) {
-        device.messages.collect { result ->
-            snackbar.currentSnackbarData?.dismiss()
-            // Launched so a newer outcome can replace one still on screen.
-            launch { snackbar.showSnackbar(resources.getString(result.messageRes()), duration = SnackbarDuration.Long) }
+    var pending by remember { mutableStateOf<ScopeResult?>(null) }
+    val device = shell.model.device
+    LaunchedEffect(device) { device.messages.collect { pending = it } }
+    val host = shell.scopeHost()
+    LaunchedEffect(pending, host, resources) {
+        val result = pending ?: return@LaunchedEffect
+        if (host == null) {
+            delay(SCOPE_MESSAGE_WAIT_MS)
+            pending = null
+            return@LaunchedEffect
+        }
+        pending = null
+        host.currentSnackbarData?.dismiss()
+        // On the shell's scope: clearing `pending` restarts this effect, which must not cancel the snackbar.
+        shell.scope.launch {
+            withTimeoutOrNull(LONG_SNACKBAR_MS) {
+                host.showSnackbar(resources.getString(result.messageRes()), duration = SnackbarDuration.Long)
+            }
         }
     }
 }
+
+/** The snackbar host of the page in front, if it has one. */
+private fun Shell.scopeHost(): SnackbarHostState? {
+    val top = nav.stack.last()
+    return when {
+        top is Route.UserApp -> apps.snackbar
+        top != Route.Tabs -> null
+        tab == Tab.OVERVIEW -> snackbar
+        tab == Tab.APPS -> apps.snackbar
+        else -> null
+    }
+}
+
+/** How long an outcome waits for a page that can show it. */
+private const val SCOPE_MESSAGE_WAIT_MS = 10_000L
+
+/**
+ * How long a [SnackbarDuration.Long] snackbar is left on a shell host: a little over its own
+ * duration, which ends it on a page still in front; on a page left meanwhile it is withdrawn.
+ */
+internal const val LONG_SNACKBAR_MS = 10_500L
 
 internal fun ScopeResult.messageRes(): Int = when (this) {
     ScopeResult.APPROVED -> R.string.scope_approved
